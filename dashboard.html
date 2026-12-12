@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<title>S12 Pharmacy Dashboard</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 30px; background: #f5f5f5; }
+  .card { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+  .elapsed { font-size: 28px; font-weight: bold; }
+  .late { color: red; }
+  .status-COOL { color: #1565c0; font-weight: bold; }
+  .status-NORMAL { color: #2e7d32; font-weight: bold; }
+  .status-HOT { color: #c62828; font-weight: bold; }
+  table { border-collapse: collapse; width: 100%; background: white; }
+  th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+  th { background: #eee; }
+</style>
+</head>
+<body>
+<h2>S12 Pharmacy Monitoring</h2>
+
+<div class="card">
+  <div>Latest status: <span id="status">-</span></div>
+  <div>Temperature: <span id="temp">-</span> C | Humidity: <span id="hum">-</span> % | Humidex: <span id="hdx">-</span></div>
+  <div>Last reading (UTC): <span id="ts">-</span></div>
+  <div class="elapsed" id="elapsed">-</div>
+</div>
+
+<table>
+  <thead>
+    <tr><th>Time (UTC)</th><th>Temp (C)</th><th>Humidity (%)</th><th>Humidex</th><th>Status</th></tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script>
+const API_URL = "https://func-s12-2026512817-gzexgedyfqf4f3b0.uaenorth-01.azurewebsites.net/api/readings?limit=20";
+let lastTime = null;
+
+function parseTs(ts) {
+  return new Date(ts.replace(/(\.\d{3})\d+/, "$1"));
+}
+
+async function loadReadings() {
+  try {
+    const res = await fetch(API_URL);
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) return;
+
+    const latest = data[0];
+    lastTime = parseTs(latest.timestamp);
+
+    const st = document.getElementById("status");
+    st.textContent = latest.status;
+    st.className = "status-" + latest.status;
+
+    document.getElementById("temp").textContent = latest.temperature;
+    document.getElementById("hum").textContent = latest.humidity;
+    document.getElementById("hdx").textContent = latest.humidex;
+    document.getElementById("ts").textContent = latest.timestamp;
+
+    document.getElementById("rows").innerHTML = data.map(r =>
+      `<tr>
+        <td>${r.timestamp}</td>
+        <td>${r.temperature}</td>
+        <td>${r.humidity}</td>
+        <td>${r.humidex}</td>
+        <td class="status-${r.status}">${r.status}</td>
+      </tr>`
+    ).join("");
+  } catch (e) {
+    console.error("Failed to load readings", e);
+  }
+}
+
+function updateElapsed() {
+  const el = document.getElementById("elapsed");
+  if (!lastTime) return;
+  const sec = Math.floor((Date.now() - lastTime.getTime()) / 1000);
+  el.textContent = sec + " s since last reading";
+  el.classList.toggle("late", sec >= 120);
+}
+
+loadReadings();
+setInterval(loadReadings, 5000);
+setInterval(updateElapsed, 1000);
+</script>
+</body>
+</html>
