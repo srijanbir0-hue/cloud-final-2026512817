@@ -205,7 +205,7 @@ def getReadings(
 
         query = (
             f"SELECT TOP {limit} * FROM c "
-            "ORDER BY c.timestamp DESC"
+            "ORDER BY c._ts DESC"
         )
 
         items = list(
