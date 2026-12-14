@@ -1,0 +1,92 @@
+{
+    "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "contentVersion": "1.0.0.0",
+        "triggers": {
+            "When_an_HTTP_request_is_received": {
+                "type": "Request",
+                "kind": "Http",
+                "inputs": {
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "deviceId": {
+                                "type": "string"
+                            },
+                            "temperature": {
+                                "type": "number"
+                            },
+                            "humidity": {
+                                "type": "number"
+                            },
+                            "humidex": {
+                                "type": "number"
+                            },
+                            "status": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "actions": {
+            "Condition": {
+                "actions": {
+                    "Send_Email_(V3)": {
+                        "type": "ApiConnection",
+                        "inputs": {
+                            "host": {
+                                "connection": {
+                                    "name": "@parameters('$connections')['smtp-1']['connectionId']"
+                                }
+                            },
+                            "method": "post",
+                            "body": {
+                                "To": "srijanbir0@gmail.com",
+                                "Subject": "[S12] Pharmacy ALERT: @{triggerBody()?['temperature']} C, @{triggerBody()?['humidity']} %",
+                                "Body": "<p class=\"editor-paragraph\">Device: @{triggerBody()?['deviceId']}</p><p class=\"editor-paragraph\">Temperature: @{triggerBody()?['temperature']}c</p><p class=\"editor-paragraph\">Humidity: @{triggerBody()?['humidity']}%</p><p class=\"editor-paragraph\">Humidex: @{triggerBody()?['humidex']}</p><p class=\"editor-paragraph\">Status: @{triggerBody()?['status']}</p>"
+                            },
+                            "path": "/SendEmailV3"
+                        }
+                    }
+                },
+                "runAfter": {},
+                "else": {
+                    "actions": {}
+                },
+                "expression": {
+                    "and": [
+                        {
+                            "greater": [
+                                "@triggerBody()?['temperature']",
+                                25
+                            ]
+                        }
+                    ]
+                },
+                "type": "If"
+            }
+        },
+        "outputs": {},
+        "parameters": {
+            "$connections": {
+                "type": "Object",
+                "defaultValue": {}
+            }
+        }
+    },
+    "parameters": {
+        "$connections": {
+            "type": "Object",
+            "value": {
+                "smtp-1": {
+                    "id": "/subscriptions/d2968789-313e-4c66-b95b-e30ffed0a558/providers/Microsoft.Web/locations/koreacentral/managedApis/smtp",
+                    "connectionId": "/subscriptions/d2968789-313e-4c66-b95b-e30ffed0a558/resourceGroups/rg-s12-pharmacy/providers/Microsoft.Web/connections/smtp",
+                    "connectionName": "smtp",
+                    "connectionProperties": {}
+                }
+            }
+        }
+    }
+}
