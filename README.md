@@ -45,7 +45,7 @@ Status: < 20 COOL, 20 to < 30 NORMAL, ≥ 30 HOT.
 Test vector 3 (26 °C / 65 %) is the Wokwi fallback/test value used in the end-to-end pipeline run. It is not a DHT22 sensor reading (see Problem 1).
 
 ## 5. Extension
-(C3 or C4 — explain what it does, how, and why.)
+Not yet implemented. (Planned: C3 or C4. This section will be updated when the extension is complete.)
 
 ## 6. Problems and solutions
 1. DHT22 read failure in Wokwi (RAW nan): The DHT22 returned nan repeatedly in the Wokwi simulator. Wiring was checked (VCC to 3V3, SDA to GPIO4, GND to GND), the sketch used DHTPIN 4 and DHTTYPE DHT22, and dht.begin() plus a retry loop were added. The sensor still returned nan. Because of this, the firmware sends a fallback test value of 26.0 °C / 65.0 % when the read fails. The 26.0 / 65.0 values in the dashboard and Cosmos DB come from this fallback, not from the DHT22.
@@ -53,14 +53,14 @@ Test vector 3 (26 °C / 65 %) is the Wokwi fallback/test value used in the end-t
 3. Gmail connector 403: switched to Gmail SMTP in Logic App.
 4. Cosmos DB query returned old readings: The API sorted with `ORDER BY c.timestamp DESC`, but timestamps were stored as a mix of strings and numbers, so the newest rows were not returned. The query was changed to `ORDER BY c._ts DESC`, and the API then returned the latest rows.
 5. Dashboard timestamp display: Numeric Unix timestamps were not parsed correctly. `parseTs` and `formatTs` were changed to handle both numeric and string timestamps, and the dashboard then showed the latest values.
-6. (Add: Python/runtime or Azure CLI issue.)
 
 ## 7. Demo video
-(unlisted link)
+Demo video: https://drive.google.com/file/d/1TGvAIjjMKpWdua8fWhoKDWPLgixuR8YB/view?usp=drivesdk
 
 ## Known limitations
 - Dashboard uses HTTP polling every 5 seconds (readings) and 1 second (clock/timer), not SignalR.
 - The DHT22 did not return valid readings in Wokwi. The 26.0 / 65.0 values are fallback/test data. curl and the Wokwi fallback were used to test the pipeline end to end.
 - Dashboard summary (last 20 records) can include earlier 22 °C test readings and 26 °C fallback readings.
-- Archive route, silent-device alert, and Event Grid status: (state honestly what was verified; the archive and silent-device alert are not yet verified).
+- The Blob archive route and the silent-device alert (Azure Monitor, 10-minute no-telemetry test) are not yet verified.
+- An alert email screenshot was captured, but Logic App run history success has not yet been separately verified.
 - Logic App HOT email threshold is temperature > 25 °C. A negative test (22 °C should not send email) is not yet verified.
