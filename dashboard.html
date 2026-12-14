@@ -1,53 +1,195 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>S12 Pharmacy Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f9d8a'/%3E%3Cpath d='M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z' fill='white'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  body { font-family: Arial, sans-serif; margin: 30px; background: #f5f5f5; }
-  .card { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
-  .elapsed { font-size: 28px; font-weight: bold; }
-  .late { color: red; }
-  .status-COOL { color: #1565c0; font-weight: bold; }
-  .status-NORMAL { color: #2e7d32; font-weight: bold; }
-  .status-HOT { color: #c62828; font-weight: bold; }
-  table { border-collapse: collapse; width: 100%; background: white; }
-  th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
-  th { background: #eee; }
+  :root {
+    --bg:#081619; --surface:#10252a; --line:#1f3b41; --ink:#eaf6f5; --muted:#8fabaf;
+    --accent:#4fd1c5; --cool:#64b5f6; --normal:#5fd38d; --hot:#ff7b72;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; min-height: 100vh;
+         background: radial-gradient(900px 420px at 15% -5%, #12403f, transparent) var(--bg); }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  header { padding: 24px 20px 0; }
+  header .wrap { background: #ffffff0a; border: 1px solid var(--line); border-radius: 20px; padding: 20px 24px; }
+  header .wrap, .panel-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  h1 { font-size: 28px; font-weight: 600; }
+  header p { font-size: 14px; opacity: .8; margin-top: 2px; }
+  .elapsed { font-size: 14px; font-weight: 500; background: var(--surface); border: 1px solid var(--line); padding: 8px 14px; border-radius: 99px; }
+  .elapsed.late { background: var(--hot); color: #2b0705; }
+  main { padding: 24px 20px 40px; }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; margin-bottom: 24px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.25); animation: rise .6s ease both; }
+  .panel-head { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 16px; font-weight: 600; }
+  .panel-head span, small { color: var(--muted); font-size: 13px; }
+
+  #current { --tone: var(--accent); border-top: 4px solid var(--tone); transition: border-color .5s, background-color .5s;
+             background: radial-gradient(520px 240px at 0 0, color-mix(in srgb, var(--tone) 20%, transparent), transparent) var(--surface); }
+  #current[data-status="COOL"] { --tone: var(--cool); }
+  #current[data-status="NORMAL"] { --tone: var(--normal); }
+  #current[data-status="HOT"] { --tone: var(--hot); }
+  .readings { display: grid; grid-template-columns: 1.4fr 1fr 1fr; }
+  .reading { padding: 24px 20px; }
+  .reading + .reading { border-left: 1px solid var(--line); }
+  .label { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+  .value { font-size: 40px; font-weight: 500; line-height: 1.1; }
+  .reading:first-child .value { font-size: 80px; font-weight: 600; color: var(--tone); }
+  .unit { font-size: 18px; color: var(--muted); margin-left: 4px; }
+  .meter { height: 6px; background: var(--line); border-radius: 9px; margin-top: 16px; overflow: hidden; }
+  .meter div { height: 100%; width: 0; background: var(--accent); transition: width .5s; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--line); }
+  .stats > div { background: var(--surface); padding: 20px; }
+  .stats b { display: block; font-size: 28px; font-weight: 600; margin: 4px 0; }
+
+  [class*="status-"] { display: inline-block; padding: 3px 12px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+  .panel-head .status-COOL, .status-COOL { color: var(--cool); background: #64b5f622; }
+  .panel-head .status-NORMAL, .status-NORMAL { color: var(--normal); background: #5fd38d22; }
+  .panel-head .status-HOT, .status-HOT { color: var(--hot); background: #ff7b7222; }
+
+  #chart { display: block; width: 100%; height: 180px; padding: 20px; }
+  #chart polyline { stroke-dasharray: 1; }
+  #chart.draw polyline { animation: draw 1.2s ease; }
+  #timechart { display: block; width: 100%; height: 200px; padding: 20px 20px 8px; }
+  .axis { display: flex; justify-content: space-between; gap: 8px; padding: 0 20px 16px; color: var(--muted); font-size: 12px; }
+
+  .table-scroll { overflow: auto; max-height: 480px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; white-space: nowrap; }
+  th, td { padding: 12px 20px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th:last-child, td:last-child { text-align: center; }
+  th { position: sticky; top: 0; background: #163036; color: var(--muted); font-weight: 500; }
+  tbody tr:hover { background: #163036; }
+  tbody tr.new { animation: highlight 2s ease; }
+
+  #error { background: #ff7b721f; border: 1px solid var(--hot); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; color: var(--hot); overflow-wrap: anywhere; }
+  .loader { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; display: inline-block; margin-right: 8px; vertical-align: -2px; animation: spin .8s linear infinite; }
+  body.loading .value > span:first-child, body.loading #status, body.loading #chart { border-radius: 8px; color: transparent; background: linear-gradient(90deg,#1a343a 25%,#2a4c53 50%,#1a343a 75%) 0 0/200% 100%; animation: shimmer 1.2s linear infinite; }
+  body.loading .value > span:first-child { display: inline-block; min-width: 2.2em; }
+  .flash { display: inline-block; animation: flash .8s ease; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes flash { 30% { transform: scale(1.08); filter: brightness(1.6); } }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes highlight { from { background: #4fd1c555; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+  @media (max-width: 640px) {
+    .readings { grid-template-columns: 1fr 1fr; }
+    .reading:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--line); }
+    .reading:nth-child(2) { border-left: 0; }
+    th, td { padding: 10px 12px; }
+  }
 </style>
 </head>
-<body>
-<h2>S12 Pharmacy Monitoring</h2>
+<body class="loading">
+<header>
+  <div class="wrap">
+    <div>
+      <h1>S12 Pharmacy Monitoring</h1>
+      <p>Device <span id="device">-</span>, scenario <span id="scenario">-</span></p>
+      <p id="clock"></p>
+    </div>
+    <div class="elapsed" id="elapsed"><span class="loader"></span>Loading data</div>
+  </div>
+</header>
 
-<div class="card">
-  <div>Latest status: <span id="status">-</span></div>
-  <div>Temperature: <span id="temp">-</span> C | Humidity: <span id="hum">-</span> % | Humidex: <span id="hdx">-</span></div>
-  <div>Last reading (UTC): <span id="ts">-</span></div>
-  <div class="elapsed" id="elapsed">-</div>
-</div>
+<main class="wrap">
+  <p id="error" role="alert" hidden></p>
 
-<table>
-  <thead>
-    <tr><th>Time (UTC)</th><th>Temp (C)</th><th>Humidity (%)</th><th>Humidex</th><th>Status</th></tr>
-  </thead>
-  <tbody id="rows"></tbody>
-</table>
+  <section class="panel" id="current">
+    <div class="panel-head">
+      <div><h2>Current conditions</h2><small>Last reading (UTC): <span id="ts">-</span></small></div>
+      <span id="status">-</span>
+    </div>
+    <div class="readings">
+      <div class="reading"><div class="label">Temperature</div><div class="value"><span id="temp">-</span><span class="unit">°C</span></div></div>
+      <div class="reading"><div class="label">Humidity</div><div class="value"><span id="hum">-</span><span class="unit">%</span></div><div class="meter"><div id="humbar"></div></div></div>
+      <div class="reading"><div class="label">Humidex</div><div class="value"><span id="hdx">-</span></div></div>
+    </div>
+  </section>
 
+  <section class="panel">
+    <div class="panel-head"><h2>Summary</h2><span>Based on the latest 20 readings</span></div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Temperature trend</h2><span id="range">-</span></div>
+    <svg id="chart" viewBox="0 0 1000 160" preserveAspectRatio="none" role="img" aria-label="Temperature over recent readings"></svg>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Humidity and humidex over time</h2><span><b style="color:#64b5f6">Humidity (%)</b> &nbsp; <b style="color:#ffb74d">Humidex</b> &nbsp; scale 0 to 100</span></div>
+    <svg id="timechart" viewBox="0 0 1000 100" preserveAspectRatio="none" role="img" aria-label="Humidity and humidex over time"></svg>
+    <div class="axis"><span id="from">-</span><span id="to">-</span></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Recent readings</h2><span>Latest 20</span></div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Time (UTC)</th><th>Temp (°C)</th><th>Humidity (%)</th><th>Humidex</th><th>Status</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+function showError(message) {
+  const box = document.getElementById("error");
+  box.textContent = message;
+  box.hidden = false;
+}
+window.addEventListener("error", e => showError("Script error on line " + e.lineno + ": " + e.message));
+</script>
 <script>
 const API_URL = "https://func-s12-2026512817-gzexgedyfqf4f3b0.uaenorth-01.azurewebsites.net/api/readings?limit=20";
 let lastTime = null;
+let loading = false;
+let shown = null;
 
 function parseTs(ts) {
   return new Date(ts.replace(/(\.\d{3})\d+/, "$1"));
 }
 
+function formatTs(ts) {
+  return ts.replace("T", " ").slice(0, 19);
+}
+
 async function loadReadings() {
+  const error = document.getElementById("error");
+  if (loading) return;
+  loading = true;
   try {
-    const res = await fetch(API_URL);
+    const res = await fetch(API_URL, { signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    if (!Array.isArray(data) || data.length === 0) return;
+    error.hidden = true;
+    if (!Array.isArray(data) || data.length === 0) {
+      document.body.classList.remove("loading");
+      document.getElementById("elapsed").textContent = "No data yet";
+      showError("The API answered, but sent no readings.");
+      return;
+    }
 
     const latest = data[0];
+    const isNew = latest.timestamp !== shown;
+    const hadData = shown !== null;
+    shown = latest.timestamp;
+    document.body.classList.remove("loading");
     lastTime = parseTs(latest.timestamp);
 
     const st = document.getElementById("status");
@@ -57,29 +199,103 @@ async function loadReadings() {
     document.getElementById("temp").textContent = latest.temperature;
     document.getElementById("hum").textContent = latest.humidity;
     document.getElementById("hdx").textContent = latest.humidex;
-    document.getElementById("ts").textContent = latest.timestamp;
+    document.getElementById("ts").textContent = formatTs(latest.timestamp);
+    document.getElementById("current").dataset.status = latest.status;
+    document.getElementById("humbar").style.width = latest.humidity + "%";
 
-    document.getElementById("rows").innerHTML = data.map(r =>
-      `<tr>
-        <td>${r.timestamp}</td>
-        <td>${r.temperature}</td>
-        <td>${r.humidity}</td>
-        <td>${r.humidex}</td>
-        <td class="status-${r.status}">${r.status}</td>
-      </tr>`
-    ).join("");
+    if (isNew) {
+      document.getElementById("rows").innerHTML = data.map(r =>
+        `<tr>
+          <td>${formatTs(r.timestamp)}</td>
+          <td>${r.temperature}</td>
+          <td>${r.humidity}</td>
+          <td>${r.humidex}</td>
+          <td><span class="status-${r.status}">${r.status}</span></td>
+        </tr>`
+      ).join("");
+      drawChart(data);
+      drawTimeChart(data);
+      drawStats(data);
+      document.getElementById("device").textContent = latest.deviceId;
+      document.getElementById("scenario").textContent = latest.scenario;
+
+      const chart = document.getElementById("chart");
+      chart.classList.remove("draw");
+      void chart.getBoundingClientRect();
+      chart.classList.add("draw");
+      ["temp", "hum", "hdx"].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove("flash");
+        void el.offsetWidth;
+        el.classList.add("flash");
+      });
+      if (hadData) document.querySelector("#rows tr").classList.add("new");
+    }
+    updateElapsed();
   } catch (e) {
+    document.body.classList.remove("loading");
+    if (!lastTime) document.getElementById("elapsed").textContent = "No data yet";
+    showError("Could not load readings (" + e.message + "). Retrying.");
     console.error("Failed to load readings", e);
+  } finally {
+    loading = false;
   }
+}
+
+function drawChart(data) {
+  const temps = data.map(r => Number(r.temperature)).reverse();
+  const min = Math.min(...temps), max = Math.max(...temps);
+  const points = temps.map((t, i) => {
+    const x = temps.length > 1 ? i * 1000 / (temps.length - 1) : 500;
+    const y = max === min ? 80 : 150 - (t - min) / (max - min) * 140;
+    return x + "," + y;
+  }).join(" ");
+  document.getElementById("chart").innerHTML =
+    `<polygon points="0,160 ${points} 1000,160" fill="#4fd1c5" opacity=".12"/>
+     <polyline pathLength="1" points="${points}" fill="none" stroke="#4fd1c5" stroke-width="3"/>`;
+  document.getElementById("range").textContent = `Low ${min} °C, high ${max} °C (oldest to newest)`;
+}
+
+function drawTimeChart(data) {
+  const list = [...data].reverse();
+  const times = list.map(r => parseTs(r.timestamp).getTime());
+  const start = times[0], span = times[times.length - 1] - start || 1;
+  const line = (key, color) => {
+    const points = list.map((r, i) => (times[i] - start) / span * 1000 + "," + (100 - r[key])).join(" ");
+    return `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  };
+  document.getElementById("timechart").innerHTML = line("humidity", "#64b5f6") + line("humidex", "#ffb74d");
+  const label = t => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  document.getElementById("from").textContent = label(start);
+  document.getElementById("to").textContent = label(times[times.length - 1]);
+}
+
+function drawStats(data) {
+  const card = (title, key, unit) => {
+    const v = data.map(r => Number(r[key]));
+    const avg = v.reduce((a, b) => a + b, 0) / v.length;
+    return `<div><small>Average ${title}</small><b>${avg.toFixed(1)}${unit}</b><small>Min ${Math.min(...v)}, max ${Math.max(...v)}</small></div>`;
+  };
+  const hot = data.filter(r => r.status === "HOT").length;
+  document.getElementById("stats").innerHTML =
+    card("temperature", "temperature", " °C") + card("humidity", "humidity", " %") + card("humidex", "humidex", "") +
+    `<div><small>HOT readings</small><b style="color:var(--hot)">${hot} / ${data.length}</b><small>${Math.round(hot * 100 / data.length)}% of readings</small></div>`;
 }
 
 function updateElapsed() {
   const el = document.getElementById("elapsed");
   if (!lastTime) return;
   const sec = Math.floor((Date.now() - lastTime.getTime()) / 1000);
-  el.textContent = sec + " s since last reading";
+  const age = sec < 120 ? sec + " s" : sec < 7200 ? Math.floor(sec / 60) + " min" : Math.floor(sec / 3600) + " h " + Math.floor(sec % 3600 / 60) + " min";
+  el.textContent = age + " since last reading";
   el.classList.toggle("late", sec >= 120);
 }
+
+function updateClock() {
+  document.getElementById("clock").textContent = new Date().toLocaleString("en-GB", { dateStyle: "full", timeStyle: "medium" });
+}
+updateClock();
+setInterval(updateClock, 1000);
 
 loadReadings();
 setInterval(loadReadings, 5000);
